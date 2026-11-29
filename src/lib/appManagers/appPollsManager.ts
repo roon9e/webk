@@ -19,6 +19,7 @@ import {
 } from '@appManagers/utils/polls/pollVoteRestriction';
 import getDocumentInput from './utils/docs/getDocumentInput';
 import getMessageThreadId from './utils/messages/getMessageThreadId';
+import getPeerChannelId from '@appManagers/utils/peers/getPeerChannelId';
 import getPhotoInput from './utils/photos/getPhotoInput';
 import makeError from '@helpers/makeError';
 
@@ -155,8 +156,8 @@ export class AppPollsManager extends AppManager {
     const messageRefs: Array<{peerId: PeerId, mid: number}> = [];
     if(update.peer && update.msg_id) {
       const peerId = this.appPeersManager.getPeerId(update.peer);
-      const channelId = peerId.isAnyChat() ? peerId.toChatId() : 0;
-      const mid = this.appMessagesIdsManager.generateMessageId(update.msg_id, channelId);
+      // * only a channel's message ids are its own: a basic group's are the server's, as a private chat's
+      const mid = this.appMessagesIdsManager.generateMessageId(update.msg_id, getPeerChannelId(update.peer));
       messageRefs.push({peerId, mid});
     } else {
       const pollMessageKeys = this.pollToMessages[update.poll_id];
@@ -602,7 +603,7 @@ export class AppPollsManager extends AppManager {
     const messageId = message.mid;
 
     if(message.pFlags.is_outgoing) {
-      return this.appMessagesManager.invokeAfterMessageIsSent(messageId, 'sendVote', (message) => {
+      return this.appMessagesManager.invokeAfterMessageIsSent(message.peerId, messageId, 'sendVote', (message) => {
         this.log('invoke sendVote callback');
         return this.sendVote(message as Message.message, optionIndexes);
       });
@@ -669,7 +670,7 @@ export class AppPollsManager extends AppManager {
   /** A poll still being sent has no id to change it by: the change waits for the message to be sent */
   private invokeWhenPollIsSent(message: Message.message, callbackName: string, callback: (message: Message.message) => Promise<void>) {
     if(message.pFlags.is_outgoing) {
-      return this.appMessagesManager.invokeAfterMessageIsSent(message.mid, callbackName, (message) => {
+      return this.appMessagesManager.invokeAfterMessageIsSent(message.peerId, message.mid, callbackName, (message) => {
         if(message?._ !== 'message') return;
         return callback(message);
       });
@@ -926,7 +927,7 @@ export class AppPollsManager extends AppManager {
             id: getPhotoInput(photo),
             pFlags: {}
           });
-        }, (e) => deferred.reject(e));
+        }).catch((e) => deferred.reject(e)); // * the server refusing the photo fails the poll too, not only its upload
 
         return uploadFileDeferred;
       }
