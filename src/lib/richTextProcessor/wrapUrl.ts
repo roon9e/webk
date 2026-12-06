@@ -9,6 +9,12 @@ const customProtocol = import.meta.env.VITE_APP_PROTOCOL || 'tg';
 /** The links that ask to connect through a proxy: a browser cannot, so no handler opens them */
 export const PROXY_LINK_TYPES = ['proxy', 'socks'] as const;
 
+/**
+ * On a link some of whose text is not drawn as it reads (a spoiler, a custom emoji, a formula, a formatted date, an
+ * invisible character): its text says nothing of where it goes, however its letters compare with the address.
+ */
+export const UNDRAWN_TEXT_ANCHOR_ATTRIBUTE = 'data-undrawn-text';
+
 const ANCHOR_HANDLER_NAME_REG_EXP = /^[A-Za-z_$][\w$]*$/;
 
 /**
