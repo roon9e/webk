@@ -18,6 +18,8 @@ export type RSAPublicKeyHex = {
 };
 
 export class RSAKeysManager {
+  /** Server public keys: https://core.telegram.org/api/obtaining_api_id */
+
   private testPublicKeysHex: RSAPublicKeyHex[] = [{
     modulus: import.meta.env.VITE_RSA_TEST_MODULUS || 'C45FFFD0CD3EFF93F381D35A8135FE27E74982BEF96424EE886F22E31ED8C26245FA388E1828E6ED7EC12C268C735FA13996032F7F86BE57BF00ACA45B5AA8B9A089315C7F1FEDA5F0B1572DE959D8F2DAC136FC03B0654EA5B32F775BE41BA030D5B388BF53BA147C227D5BC0A634ED056947D8A7E738C0B0018B064FA61ADD039D5C8C7F55E8A7694B0853669B4178CA470079A2C20883DB19675D9622D8F31104848E063B697553791933020E74E9C018916D8140284DEF851D1E85D6CF5A742559075B5E2FF85FF51F9699E909C32815CF4318107EF2E94E3D4F8E7EFD6ECE17A5FA8345B48F5B924ABB18E2A37BB70C5B4DA77DCDD199EF2B3EF6FF8FB9',
     exponent: import.meta.env.VITE_RSA_TEST_EXPONENT || '010001'
@@ -65,7 +67,6 @@ export class RSAKeysManager {
     })).then(() => {
       this.prepared = true;
 
-      // console.log('[MT] Prepared keys');
       this.preparePromise = null;
     });
   }
@@ -80,7 +81,6 @@ export class RSAKeysManager {
         fingerprintHex = new Array(16 - fingerprintHex.length).fill('0').join('') + fingerprintHex;
       }
 
-      // console.log(fingerprintHex, this.publicKeysParsed);
       const foundKey = this.publicKeysParsed[fingerprintHex];
       if(foundKey) {
         return Object.assign({

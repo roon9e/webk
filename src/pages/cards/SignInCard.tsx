@@ -30,27 +30,15 @@ if(import.meta.hot) import.meta.hot.accept();
 
 type Spec = Extract<CardSpec, {name: 'signIn'}>;
 
-/**
- * Card variant of `pageSignIn`. Country picker + tel input → `auth.sendCode` →
- * branches to authCode (default), pageIm (rare authorization-on-send case),
- * password (passkey path). Also exposes a QR-login button and the passkey
- * button. On mount kicks off `tryAgain()` — a DC pre-warming cascade — that's
- * cancelled on unmount via a local `cancelled` flag.
- */
 export default function SignInCard(_props: {spec: Spec}) {
   const {accountNumber, managers, navigate, toIm} = useAuthFlow();
 
   let cancelled = false;
 
-  /* ---------- state ---------- */
-
   const [submitting, setSubmitting] = createSignal(false);
   const [hasValidInput, setHasValidInput] = createSignal(false);
   const [nextContent, setNextContent] = createSignal<JSX.Element>(i18n('Login.Next'));
-  // a whole sentence with a duration: too long for the field's floating label, so it gets a line under it
   const [floodError, setFloodError] = createSignal<JSX.Element>();
-
-  /* ---------- inputs ---------- */
 
   let lastCountrySelected: HelpCountry | undefined;
   let lastCountryCodeSelected: HelpCountryCode | undefined;
@@ -76,7 +64,6 @@ export default function SignInCard(_props: {spec: Spec}) {
 
   const telInputField = new TelInputField({
     onInput: (formatted) => {
-      // * what the code card's sticker is drawn from, while the number is typed (preloadTrackingMonkey)
       preloadTrackingMonkey();
 
       const {country, code} = formatted || {};
@@ -108,8 +95,6 @@ export default function SignInCard(_props: {spec: Spec}) {
     }
   });
 
-  /* ---------- submit ---------- */
-
   function onSubmit(e?: Event) {
     if(e) cancelEvent(e);
 
@@ -130,7 +115,6 @@ export default function SignInCard(_props: {spec: Spec}) {
     const stickerLoaded = preloadTrackingMonkey();
     managers.appAccountManager.sendCode(phone_number).then(async(code) => {
       await stickerLoaded;
-      // the very first send has no previous `phone_code_hash` to sign up with
       return continueLogin(code, {managers, navigate, toIm, phone_number});
     }).catch((err: ApiError) => {
       setSubmitting(false);
@@ -157,8 +141,6 @@ export default function SignInCard(_props: {spec: Spec}) {
       }
     });
   }
-
-  /* ---------- DC pre-warm cascade ---------- */
 
   function tryAgain() {
     managers.apiManager.getNearestDc().then((nearestDcResult) => {
@@ -216,8 +198,6 @@ export default function SignInCard(_props: {spec: Spec}) {
     });
   }
 
-  /* ---------- lifecycle ---------- */
-
   let cancelFocus: (() => void) | undefined;
   onMount(() => {
     managers.appStateManager.pushToState('authState', {_: 'authStateSignIn'});
@@ -236,8 +216,6 @@ export default function SignInCard(_props: {spec: Spec}) {
     cancelled = true;
     cancelFocus?.();
   });
-
-  /* ---------- render ---------- */
 
   return (
     <AuthCard

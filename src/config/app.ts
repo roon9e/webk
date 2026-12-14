@@ -6,6 +6,7 @@
  */
 
 import type {TrueDcId} from '@types';
+import {isMainDomain} from '@lib/accounts/redirectedStart';
 
 export const MAIN_DOMAINS = import.meta.env.VITE_ALLOWED_HOSTS ?
   import.meta.env.VITE_ALLOWED_HOSTS.split(',').map((d) => d.replace(/^https?:\/\//, '').replace(/\/$/, '').trim()) :
@@ -34,9 +35,14 @@ const App = {
   interclientBroadcastChannel: 'tgweb'
 };
 
-// * "Teleram WebK 2.2 (684)" - how the app names itself, in the main menu and under Settings
 export function getAppVersionText() {
   return `${import.meta.env.VITE_APP_NAME || 'Telegram'} Web${App.suffix} ${App.version} (${App.build})`;
+}
+
+if(isMainDomain()) {
+  App.id = 2496;
+  App.hash = '8da85b0d5bfe62527e5b244c209159c3';
+  App.pushServerKey = 'BHEbKOXt-GD8MCTTYiAYT3I5R4MB0epIE7Tbbymj1uR0xJRE_7m27eXTVAC_P19TeZnO9413lRz-0oZ87JRPKPM';
 }
 
 export default App;

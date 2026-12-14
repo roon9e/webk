@@ -57,6 +57,7 @@ import {ConfettiContainer, ConfettiRef} from '@components/confetti';
 import {PreloaderTsx} from '@components/putPreloader';
 import {showCreateStarGiftOfferPopup} from '@components/popups/createStarGiftOffer';
 import {getCanManagePeerGifts} from '@components/stargifts/canManageGifts';
+import {giftPinMenuButtons} from '@components/stargifts/giftPinMenuButtons';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {getManagersSession, isSessionLeaving} from '@lib/accounts/getCurrentAccount';
@@ -198,14 +199,11 @@ function UpgradeAnimation(props: {
   const colors = backdrops.map((b) => rgbIntToHex(b.edge_color));
   const lastColor = colors[colors.length - 1];
   const gradientStopsStr = [
-    // initial padding
     `${colors[0]} 0%`, `${colors[0]} ${sectionSize}%`,
     ...colors.flatMap((color, i) => {
       const base = (i + 1) * sectionSize;
-      // 33% transition in, 34% solid, 33% transition out
       return [`${color} ${base + sectionSize * 0.33}%`, `${color} ${base + sectionSize * 0.67}%`];
     }),
-    // final padding
     `${lastColor} ${(totalSections - 1) * sectionSize}%`, `${lastColor} 100%`
   ].join(', ');
 
@@ -246,7 +244,6 @@ function UpgradeAnimation(props: {
 
     const containerWidth = modelsContainer.parentElement!.offsetWidth;
     const totalModelsWidth = MODELS_COUNT * MODEL_WIDTH + (MODELS_COUNT - 1) * MODEL_GAP;
-    // * the strip starts at the inline start and rolls toward it: rightward in a right-to-left layout
     const reflect = I18n.getIsRTL() ? -1 : 1;
     const startGap = (containerWidth - MODEL_WIDTH) / 2;
     const startOffset = startGap * reflect;
@@ -263,7 +260,6 @@ function UpgradeAnimation(props: {
       fill: 'forwards'
     });
 
-    // 3d-ish scrolling animation
     let finishing = false;
     const updateModels = () => {
       const containerRect = modelsContainer.parentElement!.getBoundingClientRect();
@@ -301,7 +297,6 @@ function UpgradeAnimation(props: {
       props.confetti.create({mode: 'poppers'});
     }, MODELS_DURATION - 750);
 
-    // * the colours follow the models: the gradient runs toward the inline end (see its style)
     setTimeout(() => backdropEl.animate([
       {backgroundPosition: `${reflect > 0 ? 0 : 100}% 0%`},
       {backgroundPosition: `${reflect > 0 ? 100 : 0}% 0%`}
@@ -467,7 +462,6 @@ export default function showStarGiftInfoPopup(options: {
     myGift.saved?.prepaid_upgrade_hash !== undefined
   );
 
-  // the popup only opens once its value is known, so the handle has to be able to cancel that
   let cancelled = false;
   const [show, setShow] = createSignal(true);
   const handle = {
@@ -479,7 +473,11 @@ export default function showStarGiftInfoPopup(options: {
 
   let containerEl!: HTMLDivElement;
 
-  function Inner(props: {value: PaymentsUniqueStarGiftValueInfo | null, canManageGifts: boolean}) {
+  function Inner(props: {
+    value: PaymentsUniqueStarGiftValueInfo | null,
+    canManageGifts: boolean,
+    listed: () => Pick<MyStarGift, 'saved' | 'input'> | null | undefined
+  }) {
     const context = useContext(PopupContext);
     const middleware = untrack(() => context.middlewareHelper).get();
     const {
@@ -612,7 +610,7 @@ export default function showStarGiftInfoPopup(options: {
         }
       })
 
-      return false; // the resale flow closes this popup itself once it is paid
+      return false;
     };
 
     const confirmContent = () => {
@@ -940,7 +938,6 @@ export default function showStarGiftInfoPopup(options: {
       });
     }
 
-    // * as tdesktop does it: the chat is picked, the theme set there and the chat opened
     const handleSetAsTheme = async() => {
       let peerId: PeerId;
       try {
@@ -1023,7 +1020,6 @@ export default function showStarGiftInfoPopup(options: {
     let stickerContainer!: HTMLDivElement;
     onMount(() => {
       if(isEditableUniqueGift) {
-        // ! preload options for resale floor price
         context.managers.appGiftsManager.getStarGiftOptions().catch(() => {})
       }
 
@@ -1090,17 +1086,20 @@ export default function showStarGiftInfoPopup(options: {
               buttonOptions={{ariaLabel: 'MultiAccount.More'}}
               direction="bottom-left"
               buttons={[
-                {
-                  icon: saved?.pFlags.pinned_to_top ? 'unpin' : 'pin',
-                  text: saved?.pFlags.pinned_to_top ? 'StarGiftUnpin' : 'StarGiftPin',
-                  verify: () => isEditableUniqueGift,
-                  onClick: () => {
+                ...giftPinMenuButtons(
+                  () => {
+                    const listed = props.listed();
+                    return listed === undefined ? undefined : !!(listed?.saved ?? saved)?.pFlags.pinned_to_top;
+                  },
+                  () => isEditableUniqueGift,
+                  (pinned) => {
                     if(ownerPeerId === undefined) return;
-                    context.managers.appGiftsManager.togglePinnedGift(input, ownerPeerId).then(() => {
+                    // Prefer the input returned by the owner's gift list. The gift notice can refer to it by a different address.
+                    context.managers.appGiftsManager.togglePinnedGift(props.listed()?.input ?? input, ownerPeerId, pinned).then(() => {
                       context.hide();
-                    });
+                    }, (err) => toastError(err as ApiError, 'pin gift error', context.managers));
                   }
-                },
+                ),
                 {
                   icon: 'tag_alt',
                   text: 'StarGiftChangePrice',
@@ -1119,7 +1118,6 @@ export default function showStarGiftInfoPopup(options: {
                 {
                   icon: 'image',
                   text: 'GiftThemesSetIn',
-                  // * a gift of this account's, owned or hosted, as Android offers it
                   verify: () => !!gift.pFlags.theme_available &&
                     [gift.owner_id, gift.host_id].some((peer) => peer && getPeerId(peer) === rootScope.myId),
                   onClick: handleSetAsTheme
@@ -1295,15 +1293,21 @@ export default function showStarGiftInfoPopup(options: {
 
   (async() => {
     const managers = bindManagersToSession(rootScope.managers);
-    // the account the popup was asked in, before anything is waited for
     const session = getManagersSession(managers);
     const raw = myGift.raw;
+    const canManagePromise = myGift.ownerId !== undefined ? getCanManagePeerGifts(myGift.ownerId) : Promise.resolve(false);
+    // Read pin state from the owner's list. A gift notice lacks it, and an earlier list entry can be stale after a pin on another device.
+    let listed: Pick<MyStarGift, 'saved' | 'input'> | null = null;
+    if(raw._ === 'starGiftUnique') {
+      listed = undefined;
+      canManagePromise.then((canManage) => canManage ? managers.appGiftsManager.getSavedGiftBySlug(raw.slug, myGift.ownerId) : null)
+      .catch((): null => null)
+      .then((answer) => listed = answer ?? null);
+    }
     const [value, canManageGifts] = await Promise.all([
-      // the estimate is only an addition: without it the popup opens as it does for a gift with none
       raw._ === 'starGiftUnique' ? rootScope.managers.appGiftsManager.getGiftValue(raw.slug).catch((): null => null) : Promise.resolve(null),
-      myGift.ownerId !== undefined ? getCanManagePeerGifts(myGift.ownerId) : Promise.resolve(false)
+      canManagePromise
     ]);
-    // * a value the switch of the account refused is not a failed estimate: the popup is not for this account
     if(cancelled || isSessionLeaving(session)) {
       return;
     }
@@ -1317,7 +1321,7 @@ export default function showStarGiftInfoPopup(options: {
         containerProps={{ref: (element) => containerEl = element}}
         old
       >
-        <Inner value={value} canManageGifts={canManageGifts} />
+        <Inner value={value} canManageGifts={canManageGifts} listed={() => listed} />
       </PopupElement>
     ));
   })();
